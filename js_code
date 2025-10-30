@@ -1,1 +1,628 @@
+<t t-name="nn_property_management.PdcDashboard" owl="1">
+  <div class="pdc-dashboard p-2">
+     <!-- Filters & Actions -->
+     <div class="filter-bar d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 p-2 rounded-3 shadow-sm bg-white border">
 
+      <!-- Left: Filters -->
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-1">
+          <label class="form-label mb-0 fw-semibold text-secondary">Bank:</label>
+           <select t-model="state.filters.bank"
+                    t-on-change="applyFilters"
+                    class="form-select form-select-sm w-auto">
+                <option value="">All</option>
+                <t t-foreach="state.banks" t-as="b" t-key="b.id">
+                    <option t-att-value="b.id" t-esc="b.name"/>
+                </t>
+            </select>
+        </div>
+
+        <div class="d-flex align-items-center gap-1">
+          <label class="form-label mb-0 fw-semibold text-secondary">From:</label>
+          <input type="date"
+                 t-model="state.filters.date_from"
+                 t-on-change="applyFilters"
+                 class="form-control form-control-sm border-secondary-subtle shadow-sm w-auto rounded-pill"/>
+        </div>
+
+        <div class="d-flex align-items-center gap-1">
+          <label class="form-label mb-0 fw-semibold text-secondary">To:</label>
+          <input type="date"
+                 t-model="state.filters.date_to"
+                 t-on-change="applyFilters"
+                 class="form-control form-control-sm border-secondary-subtle shadow-sm w-auto rounded-pill"/>
+        </div>
+
+        <button class="btn btn-primary btn-sm rounded-pill shadow-sm px-3" t-on-click="applyFilters">
+          <i class="fa fa-search me-1"></i> Search
+        </button>
+      </div>
+
+      <!-- Right: Actions -->
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-success btn-sm rounded-pill shadow-sm px-3" t-on-click="validateSelected">
+          <i class="fa fa-check-circle me-1"></i> Validate
+        </button>
+        <button class="btn btn-outline-success btn-sm rounded-pill shadow-sm px-3" t-on-click="addTransaction">
+          <i class="fa fa-plus me-1"></i> Add Transaction
+        </button>
+        <!-- 🖨️ Print Statement -->
+        <button class="btn btn-outline-primary btn-sm rounded-pill shadow-sm px-3" t-on-click="printStatement">
+            <i class="fa fa-print me-1"></i> Print Statement
+        </button> 
+      </div>
+    </div>
+
+    <!-- 💰 Stylish Balance Summary -->
+    <div class="balances-summary d-flex justify-content-between gap-2 mb-2 flex-wrap text-center">
+      <div class="flex-fill p-2 rounded-3 shadow-sm text-white small"
+           style="background: linear-gradient(90deg, #4b6cb7, #182848); min-width: 150px;">
+        <div class="fw-semibold"><i class="fa fa-door-open me-1"></i>Opening</div>
+        <div class="fw-bold fs-6" t-esc="state.balances.initial.toFixed(2)"/>
+      </div>
+
+      <div class="flex-fill p-2 rounded-3 shadow-sm text-white small"
+           style="background: linear-gradient(90deg, #16a34a, #22c55e); min-width: 150px;">
+        <div class="fw-semibold"><i class="fa fa-arrow-down me-1"></i>Incoming</div>
+        <div class="fw-bold fs-6" t-esc="state.balances.incoming.toFixed(2)"/>
+      </div>
+
+      <div class="flex-fill p-2 rounded-3 shadow-sm text-white small"
+           style="background: linear-gradient(90deg, #dc2626, #ef4444); min-width: 150px;">
+        <div class="fw-semibold"><i class="fa fa-arrow-up me-1"></i>Outgoing</div>
+        <div class="fw-bold fs-6" t-esc="state.balances.outgoing.toFixed(2)"/>
+      </div>
+
+      <div class="flex-fill p-2 rounded-3 shadow-sm text-white small"
+           style="background: linear-gradient(90deg, #f59e0b, #fbbf24); min-width: 150px;">
+        <div class="fw-semibold"><i class="fa fa-wallet me-1"></i>Ending</div>
+        <div class="fw-bold fs-6" t-esc="state.balances.ending.toFixed(2)"/>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-container">
+      <table class="table table-sm table-bordered align-middle mb-0">
+        <thead class="table-light sticky-top">
+          <tr>
+            <th>Due Date</th>  
+            <th>Property</th>  
+            <th>Description</th>
+            <th>Rent Amount</th>  
+              
+            <th style="border-left: 3px solid black;">Cheque Date</th>
+            <th>Cheque No</th>
+            <th>Amount</th>  
+            <th>Bank Date</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <t t-foreach="state.cheques" t-as="chq" t-key="chq.id">
+            <tr t-att-class="chq.bank_st_date ? 'table-success' : ''">
+              <td t-esc="chq.cheque_date" />
+              <td>
+                  <t t-if="chq.pay_payment_id">
+                    <a href="#"
+                       class="text-primary fw-semibold text-decoration-underline"
+                       t-esc="chq.payment_name"
+                       t-on-click="openPaymentForm.bind(this, chq.pay_payment_id[0])" />
+                  </t>
+                  <t t-else="">
+                    <span t-esc="chq.payment_name" />
+                  </t>
+              </td>  
+              <td t-esc="chq.partner_id?.[1]"/>
+              <td t-esc="chq.subproperty_id?.[1]"/>  
+              
+              <td t-esc="chq.cheque_no"/>
+              <td t-esc="chq.cheque_date"/>  
+              <td t-esc="chq.paid_amount"/>
+              <td>
+                      <select class="form-select form-select-sm"
+                              t-att-value="chq.check_status"
+                              t-on-change="updateStatus.bind(this, chq)" >
+                        <option value="">Select</option>
+                        <option value="not_paid">Pending</option>
+                        <option value="cleared">Cleared</option>
+                        <option value="returned">Returned</option>
+                        <option value="advance">Advance Received</option>
+                        <option value="returned_cash">Returned (Cash Pay)</option>
+                        <option value="returned_bank">Returned (Bank Transfer)</option>
+                        <option value="returned_pull">Pull Out (Not Paid)</option>
+                        <option value="bank_tt">Bank Transfer</option>
+                        <option value="returned_legal">Legal Action</option>
+                      </select>
+               </td>
+              <td>
+                <input type="date"
+                       class="form-control form-control-sm"
+                       t-att-value="chq.bank_st_date || ''"
+                       t-on-change="updateBankStDate.bind(this, chq)"/>
+              </td>
+              <td>
+                <button class="btn btn-outline-primary btn-sm"
+                        t-on-click="openChequeDialog.bind(this, chq.id)">View </button>
+              </td>
+              <td>
+                  <t t-if="chq.invoice_id">
+                    <button class="btn btn-outline-primary btn-sm"
+                            t-on-click="openInvoiceDialog.bind(this, chq.invoice_id[0])">
+                      Invoice
+                    </button>
+                  </t>
+              </td>
+            </tr>
+          </t>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Footer Pagination -->
+    <div class="d-flex justify-content-between align-items-center border-top pt-2 mt-2 bg-white">
+      <div>
+        Showing <t t-esc="state.pagination.offset + 1"/> to
+        <t t-esc="Math.min(state.pagination.offset + state.pagination.limit, state.pagination.total)"/>
+        of <t t-esc="state.pagination.total"/>
+      </div>
+      <div>
+        <button class="btn btn-outline-secondary btn-sm me-1" t-on-click="prevPage">Previous</button>
+        <button class="btn btn-outline-secondary btn-sm" t-on-click="nextPage">Next</button>
+      </div>
+    </div>
+  </div>
+</t>
+
+===========================================================================================
+
+/** @odoo-module **/
+import { Component, useState, onWillStart } from "@odoo/owl";
+import { registry } from "@web/core/registry";
+import { useService } from "@web/core/utils/hooks";
+
+export class PdcDashboard extends Component {
+    static template = "nn_property_management.PdcDashboard";
+
+    setup() {
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.actionService = useService("action");
+    
+        const today = new Date();
+        const oneWeekAgo = new Date(today);
+        oneWeekAgo.setDate(today.getDate() - 7);
+        const formatDate = (d) => d.toISOString().split("T")[0];
+    
+        // Load last filters from localStorage if exists
+        const savedFilters = JSON.parse(localStorage.getItem("pdc_dashboard_filters") || "{}");
+        
+        this.state = useState({
+            banks: [],
+            cheques: [],
+            filters: {
+                bank: savedFilters.bank || "",
+                date_from: savedFilters.date_from || formatDate(oneWeekAgo),
+                date_to: savedFilters.date_to || formatDate(today),
+            },
+            balances: { initial: 0, incoming: 0, outgoing: 0, ending: 0 },
+            pagination: { offset: 0, limit: 20, total: 0 },
+            loading: false,
+        });
+    
+        onWillStart(async () => await this.loadBanks());
+    }
+
+    // ──────────────────────────────────────────────
+    async loadBanks() {
+        try {
+            this.state.loading = true;
+            const banks = await this.orm.call("nn.pdc.cheque", "get_distinct_banks", []);
+            console.log("✅ Banks loaded:", banks);
+            this.state.banks = banks || [];
+        } catch (err) {
+            console.error(err);
+            this.notification.add("Error loading banks", { type: "danger" });
+        } finally {
+            this.state.loading = false;
+            await this.loadCheques(false);
+        }
+    }
+
+    onBankChange(ev) {
+        this.state.filters.bank = ev.target.value || "";
+        // Save filters immediately
+        localStorage.setItem("pdc_dashboard_filters", JSON.stringify(this.state.filters));
+        // Then apply the filters
+        this.applyFilters();
+    }
+
+    // ──────────────────────────────────────────────
+    async loadCheques(append = false) {
+        try {
+            this.state.loading = true;
+            const { bank, date_from, date_to } = this.state.filters;
+            const { offset, limit } = this.state.pagination;
+            const domain = [["mark_as_paid", "=", false]];
+            if (bank) domain.push(["account_id", "=", Number(bank)]); // use account_id
+            if (date_from) domain.push(["cheque_date", ">=", date_from]);
+            if (date_to) domain.push(["cheque_date", "<=", date_to]);
+
+            const fields = [
+                "id",
+                "cheque_no",
+                "cheque_date",
+                "partner_id",
+                "contract_amount",
+                "paid_amount",
+                "subproperty_id",
+                "account_id",
+                "bank_st_date",
+                "check_status",
+                "chq_type",
+                "mark_as_paid",
+                "invoice_id",
+                "pay_payment_id",
+                "payment_name",
+            ];
+
+            const cheques = await this.orm.searchRead(
+                "nn.pdc.cheque",
+                domain,
+                fields,
+                { offset, limit, order: "create_date desc" }
+            );
+
+            this.state.cheques = append ? [...this.state.cheques, ...cheques] : cheques;
+            this.state.pagination.total = await this.orm.searchCount("nn.pdc.cheque", domain);
+
+            await this.computeBalances();
+        } catch (err) {
+            console.error(err);
+            this.notification.add("Error loading cheques", { type: "danger" });
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    async computeBalances() {
+        const cheques = this.state.cheques.filter((c) => !!c.bank_st_date);
+        let incoming = 0,
+            outgoing = 0;
+
+        for (const chq of cheques) {
+            const type = (chq.chq_type || "").toLowerCase();
+            const amt = Number(chq.contract_amount) || 0;
+            if (type === "incoming") incoming += amt;
+            if (type === "outgoing") outgoing += amt;
+        }
+
+        const initial = await this.computeInitial(this.state.filters.bank);
+        this.state.balances = {
+            initial,
+            incoming,
+            outgoing,
+            ending: initial + incoming - outgoing,
+        };
+    }
+    
+    async openPaymentForm(paymentId, ev) {
+        ev.preventDefault();
+        if (!paymentId) return;
+    
+        try {
+            await this.actionService.doAction({
+                type: "ir.actions.act_window",
+                name: "Payment",
+                res_model: "account.payment",
+                res_id: paymentId,
+                views: [[false, "form"]],
+                target: "current",
+            });
+        } catch (err) {
+            console.error("Error opening payment:", err);
+            this.notification.add("Failed to open payment form.", { type: "danger" });
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    async computeInitial(accountId) {
+        if (!accountId) return 0;
+        try {
+            const result = await this.orm.searchRead(
+                "nn.bank.balance",
+                [["account_id", "=", Number(accountId)]],
+                ["end_balances"],
+                { limit: 1, order: "create_date desc" }
+            );
+            return result.length ? result[0].end_balances || 0 : 0;
+        } catch (err) {
+            console.error("Error fetching initial balance:", err);
+            return 0;
+        }
+    }
+
+    async printStatement() {
+        try {
+            const { bank, date_from, date_to } = this.state.filters;
+    
+            if (!bank) {
+                this.notification.add("Please select a bank before printing.", { type: "warning" });
+                return;
+            }
+    
+            // 🔹 Call backend report generation method
+            const pdfData = await this.orm.call("nn.pdc.cheque", "action_print_bank_statement", [
+                bank,
+                date_from,
+                date_to,
+            ]);
+    
+            if (!pdfData) {
+                this.notification.add("No data found for the selected filters.", { type: "warning" });
+                return;
+            }
+    
+            // 🔹 Create a Blob from base64 PDF data
+            const pdfBlob = new Blob([this.base64ToArrayBuffer(pdfData)], { type: "application/pdf" });
+            const pdfUrl = URL.createObjectURL(pdfBlob);
+    
+            // 🔹 Open the PDF in a new browser tab
+            window.open(pdfUrl, "_blank");
+        } catch (err) {
+            console.error("Error printing statement:", err);
+            this.notification.add("Failed to generate the PDF statement.", { type: "danger" });
+        }
+    }
+    // 🔸 Helper: Convert base64 → ArrayBuffer
+    base64ToArrayBuffer(base64) {
+        const binaryString = window.atob(base64);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes.buffer;
+    }
+    // ──────────────────────────────────────────────
+    updateBankStDate(chq, ev) {
+        chq.bank_st_date = ev.target.value;
+
+        // if user sets bank_st_date, automatically set status to cleared
+        if (chq.bank_st_date && chq.check_status !== 'cleared') {
+            chq.check_status = 'cleared';
+        }
+
+        this.computeBalances();
+    }
+
+    updateStatus(chq, ev) {
+        chq.check_status = ev.target.value;
+        // Define statuses that should auto-set bank_st_date
+        const autoDateStatuses = [
+            "cleared",
+            "cleared_wahaj",
+            "advance",
+            "returned_cash",
+            "returned_bank",
+            "bank_tt",
+        ];
+        // If status is one of the above and date not already set → auto set
+        if (autoDateStatuses.includes(chq.check_status) && !chq.bank_st_date) {
+            chq.bank_st_date = chq.cheque_date || new Date().toISOString().split("T")[0];
+        }
+        this.computeBalances();
+    }
+
+    // ──────────────────────────────────────────────
+    async validateSelected() {
+        try {
+            // Select cheques where user set status or bank_st_date
+            const chequesToValidate = this.state.cheques.filter(
+                (c) => c.bank_st_date || c.check_status
+            );
+
+            if (!chequesToValidate.length) {
+                this.notification.add("No cheques selected for validation.", { type: "warning" });
+                return;
+            }
+
+            // Step 1️⃣ - Update backend cheque status and bank_st_date
+            for (const chq of chequesToValidate) {
+                const vals = {};
+
+            //     // Auto-set bank_st_date if status cleared
+            //     if (["cleared", "cleared_partial","cleared_wahaj","advance","returned_cash",
+            // "returned_bank",
+            // "bank_tt",].includes(chq.check_status) && !chq.bank_st_date) {
+            //         vals.bank_st_date = chq.cheque_date;
+            //     }
+
+                // Auto-set status to cleared if bank_st_date is provided
+                if (chq.bank_st_date && !["cleared", "cleared_partial", "cleared_partial","cleared_wahaj","advance","returned_cash","returned_bank","bank_tt"].includes(chq.check_status)) {
+                    vals.check_status = "cleared";
+                } else {
+                    vals.check_status = chq.check_status;
+                }
+
+                // mark as paid only for cleared/cleared_partial
+                vals.mark_as_paid = ["cleared", "cleared_partial", "cleared_partial","cleared_wahaj","advance","returned_cash","returned_bank","bank_tt"].includes(vals.check_status);
+
+                // Always update bank_st_date if user entered it
+                if (chq.bank_st_date) vals.bank_st_date = chq.bank_st_date;
+
+                await this.orm.write("nn.pdc.cheque", [chq.id], vals);
+            }
+
+            // Step 2️⃣ - Generate invoices for cleared cheques
+            const clearedChequeIds = chequesToValidate
+                .filter(
+                    (c) =>
+                        ["cleared", "cleared_partial"].includes(c.check_status) &&
+                        !!c.bank_st_date
+                )
+                .map((c) => c.id);
+
+            if (clearedChequeIds.length) {
+                await this.orm.call("nn.pdc.cheque", "action_generate_pdc_invoice", [clearedChequeIds]);
+                console.log("✅ Transaction Reconcilled:", clearedChequeIds);
+            }
+
+            // Step 3️⃣ - Update balances at the end
+            const accountGroups = {};
+            for (const chq of chequesToValidate) {
+                const accId = chq.account_id?.[0];
+                if (!accId) continue;
+                if (!accountGroups[accId]) accountGroups[accId] = [];
+                accountGroups[accId].push(chq);
+            }
+
+            for (const [accId, chqs] of Object.entries(accountGroups)) {
+                const initial = await this.computeInitial(Number(accId));
+                let incoming = 0,
+                    outgoing = 0;
+
+                for (const c of chqs) {
+                    const amt = Number(c.contract_amount) || 0;
+                    const type = (c.chq_type || "").toLowerCase();
+
+                    // ✅ Only count cleared entries in balance
+                    if (["cleared", "cleared_partial"].includes(c.check_status)) {
+                        if (type === "incoming") incoming += amt;
+                        if (type === "outgoing") outgoing += amt;
+                    }
+                }
+
+                const ending = initial + incoming - outgoing;
+
+                await this.orm.create("nn.bank.balance", [
+                    {
+                        name: `Bank Update - ${new Date().toLocaleDateString()}`,
+                        account_id: Number(accId),
+                        start_balances: initial,
+                        end_balances: ending,
+                    },
+                ]);
+            }
+
+            // Step 4️⃣ - Reload the screen (cleared cheques disappear)
+            await this.loadCheques(false);
+
+            this.notification.add(
+                "Cheques validated, and balances updated successfully.",
+                { type: "success" }
+            );
+        } catch (err) {
+            console.error("Error validating cheques:", err);
+            this.notification.add(`Error validating cheques: ${err.message || err}`, { type: "danger" });
+        }
+    }
+
+        // ──────────────────────────────────────────────
+        async openChequeDialog(chequeId) {
+            try {
+                await this.actionService.doAction({
+                    type: "ir.actions.act_window",
+                    res_model: "nn.pdc.cheque",
+                    res_id: chequeId,
+                    views: [[false, "form"]],
+                    target: "new",
+                });
+            } catch (err) {
+                console.error(err);
+                this.notification.add("Unable to open cheque form.", { type: "danger" });
+            }
+        }
+
+    // ──────────────────────────────────────────────
+    async openInvoiceDialog(InvId) {
+        try {
+            if (!InvId) {
+                this.notification.add("No invoice linked to this cheque.", { type: "warning" });
+                return;
+            }
+
+            await this.actionService.doAction({
+                type: "ir.actions.act_window",
+                name: "Customer Invoice",
+                res_model: "account.move",
+                res_id: InvId,
+                views: [[false, "form"]],
+                view_id: "account.view_move_form",  // ✅ specific invoice form
+                target: "new",                      // ✅ open in popup modal
+                context: { form_view_ref: "account.view_move_form" }, // ensures correct view
+            });
+        } catch (err) {
+            console.error("Error opening invoice:", err);
+            this.notification.add("Unable to open the Invoice popup.", { type: "danger" });
+        }
+    }
+
+    async addTransaction() {
+        try {
+            await this.actionService.doAction({
+                type: "ir.actions.act_window",
+                res_model: "account.move",
+                views: [[false, "form"]],
+                target: "new",
+            });
+        } catch (err) {
+            console.error(err);
+            this.notification.add("Unable to open transaction form.", { type: "danger" });
+        }
+    }
+
+    // Pagination & Filters
+    async applyFilters() {
+        localStorage.setItem("pdc_dashboard_filters", JSON.stringify(this.state.filters));
+        this.state.pagination.offset = 0;
+        await this.loadCheques(false);
+    }
+
+    async nextPage() {
+        const { offset, limit, total } = this.state.pagination;
+        if (offset + limit >= total) return;
+        this.state.pagination.offset += limit;
+        await this.loadCheques(false);
+    }
+
+    async prevPage() {
+        this.state.pagination.offset = Math.max(
+            0,
+            this.state.pagination.offset - this.state.pagination.limit
+        );
+        await this.loadCheques(false);
+    }
+}
+
+registry.category("actions").add("nn_pdc_dashboard", PdcDashboard);
+
+=========================================================================
+
+.pdc-dashboard .table-container {
+    max-height: 400px;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+}
+.filter-bar select,
+.filter-bar input {
+  min-width: 140px;
+}
+
+.pdc-dashboard .balances-container div {
+    flex: 1;
+    text-align: center;
+    font-weight: 600;
+}
+
+.pdc-dashboard table th,
+.pdc-dashboard table td {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+}
+
+.pdc-dashboard table tbody tr.table-success {
+    background-color: #d1e7dd;
+}
